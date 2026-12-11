@@ -1,0 +1,12 @@
+@page "/periods/{Id:guid}"
+
+<PageTitle>Pay period · Spending Tracker</PageTitle>
+
+<div class="mb-2">
+    <a href="history" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> All months</a>
+</div>
+<PeriodView PeriodId="Id" />
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+}

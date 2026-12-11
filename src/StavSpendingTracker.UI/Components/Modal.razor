@@ -1,0 +1,24 @@
+@* Lightweight Bootstrap modal driven purely by Blazor state (no Bootstrap JS needed). *@
+@if (Visible)
+{
+    <div class="modal d-block" tabindex="-1" role="dialog" style="background: rgba(0,0,0,.5)">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@Title</h5>
+                    <button type="button" class="btn-close" aria-label="Close" @onclick="Close"></button>
+                </div>
+                @ChildContent
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private Task Close() => VisibleChanged.InvokeAsync(false);
+}

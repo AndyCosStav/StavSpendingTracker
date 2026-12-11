@@ -1,0 +1,121 @@
+@page "/categories"
+@inject ApiClient Api
+@inject AppState State
+@inject IJSRuntime JS
+
+<PageTitle>Categories · Spending Tracker</PageTitle>
+
+<h1 class="h3 mb-3">Categories</h1>
+
+@if (message is not null)
+{
+    <div class="alert @(messageIsError ? "alert-danger" : "alert-success") py-2">@message</div>
+}
+
+<div class="card mb-3" style="max-width: 40rem">
+    <div class="card-body">
+        <form class="d-flex gap-2" @onsubmit="AddAsync">
+            <input type="color" class="form-control form-control-color" @bind="newColor" title="Colour" />
+            <input class="form-control" placeholder="New category, e.g. Holidays" @bind="newName" />
+            <button class="btn btn-primary text-nowrap" type="submit"><i class="bi bi-plus-lg"></i> Add</button>
+        </form>
+    </div>
+</div>
+
+<div class="card" style="max-width: 40rem">
+    <ul class="list-group list-group-flush">
+        @foreach (var row in rows)
+        {
+            <li class="list-group-item d-flex align-items-center gap-2 @(row.IsArchived ? "opacity-50" : "")">
+                <input type="color" class="form-control form-control-color" @bind="row.Color" @bind:after="() => SaveAsync(row)" />
+                <input class="form-control" @bind="row.Name" @bind:after="() => SaveAsync(row)" />
+                <button class="btn btn-sm btn-outline-secondary text-nowrap" @onclick="() => ToggleArchiveAsync(row)"
+                        title="@(row.IsArchived ? "Show in pickers again" : "Hide from pickers, keep history")">
+                    @(row.IsArchived ? "Restore" : "Archive")
+                </button>
+                <button class="btn btn-sm btn-outline-danger" title="Delete" @onclick="() => DeleteAsync(row)">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </li>
+        }
+    </ul>
+</div>
+<p class="small text-muted mt-2">Changes save automatically. Categories that already have expenses are archived rather than deleted.</p>
+
+@code {
+    private List<Row> rows = [];
+    private string? newName;
+    private string newColor = "#4e79a7";
+    private string? message;
+    private bool messageIsError;
+
+    private class Row
+    {
+        public Guid Id { get; init; }
+        public string Name { get; set; } = "";
+        public string Color { get; set; } = "";
+        public bool IsArchived { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync() => await RefreshAsync();
+
+    private async Task RefreshAsync()
+    {
+        await State.ReloadAsync();
+        rows = State.Categories.Select(c => new Row { Id = c.Id, Name = c.Name, Color = c.Color, IsArchived = c.IsArchived }).ToList();
+    }
+
+    private async Task AddAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newName))
+            return;
+        await Run(async () =>
+        {
+            await Api.CreateCategoryAsync(new SaveCategoryRequest(newName, newColor));
+            Show($"Added '{newName.Trim()}'.");
+            newName = null;
+        });
+    }
+
+    private Task SaveAsync(Row row) => Run(async () =>
+    {
+        await Api.UpdateCategoryAsync(row.Id, new SaveCategoryRequest(row.Name, row.Color, row.IsArchived));
+        Show("Saved.");
+    });
+
+    private Task ToggleArchiveAsync(Row row)
+    {
+        row.IsArchived = !row.IsArchived;
+        return SaveAsync(row);
+    }
+
+    private async Task DeleteAsync(Row row)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete '{row.Name}'?"))
+            return;
+        await Run(async () =>
+        {
+            var deleted = await Api.DeleteCategoryAsync(row.Id);
+            Show(deleted ? $"Deleted '{row.Name}'." : $"'{row.Name}' has expenses, so it was archived instead.");
+        });
+    }
+
+    private async Task Run(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (ApiException ex)
+        {
+            Show(ex.Message, isError: true);
+        }
+        await RefreshAsync();
+    }
+
+    private void Show(string text, bool isError = false)
+    {
+        message = text;
+        messageIsError = isError;
+    }
+}

@@ -1,0 +1,86 @@
+@page "/"
+@inject ApiClient Api
+@inject AppState State
+@inject NavigationManager Nav
+
+<PageTitle>Dashboard · Spending Tracker</PageTitle>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+else if (!loaded)
+{
+    <p class="text-muted">Loading…</p>
+}
+else if (current is null)
+{
+    <div class="card mx-auto mt-4" style="max-width: 32rem">
+        <div class="card-body text-center p-5">
+            <i class="bi bi-wallet2 display-4 text-success"></i>
+            <h1 class="h3 mt-3">Welcome!</h1>
+            <p class="text-muted">
+                Start by logging your salary. Every expense you add afterwards is taken off what's left
+                until your next payday.
+            </p>
+            <button class="btn btn-success btn-lg" @onclick="() => salaryModal!.ShowNewAsync(null)">
+                <i class="bi bi-cash-coin"></i> Log your salary
+            </button>
+            <div class="small text-muted mt-3">
+                Tip: set your usual pay day in <a href="settings">Settings</a> so the date is pre-filled.
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    @if (PaydayLooksMissed)
+    {
+        <div class="alert alert-info d-flex align-items-center gap-2">
+            <i class="bi bi-calendar-check"></i>
+            <span class="me-auto">Your usual payday (@AppState.Date(ExpectedPayDate)) has passed. Got paid?</span>
+            <button class="btn btn-sm btn-success" @onclick="() => salaryModal!.ShowNewAsync(current.Salary)">Log salary</button>
+        </div>
+    }
+    <PeriodView PeriodId="current.Id" OnPeriodsChanged="LoadAsync" />
+}
+
+<SalaryModal @ref="salaryModal" OnSaved="OnSalarySaved" />
+
+@code {
+    private PayPeriodSummaryDto? current;
+    private bool loaded;
+    private string? error;
+    private SalaryModal? salaryModal;
+
+    private DateOnly ExpectedPayDate => State.PayDateIn(AppState.Today.Year, AppState.Today.Month);
+
+    // Allow a week of slack for salaries that land early (e.g. before a weekend).
+    private bool PaydayLooksMissed =>
+        current is { IsCurrent: true }
+        && AppState.Today >= ExpectedPayDate
+        && current.StartDate < ExpectedPayDate.AddDays(-7);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            await State.EnsureLoadedAsync();
+            current = await Api.GetCurrentPeriodAsync();
+            loaded = true;
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task OnSalarySaved(PayPeriodSummaryDto? saved)
+    {
+        await LoadAsync();
+        if (saved is not null && saved.Id != current?.Id)
+            Nav.NavigateTo($"/periods/{saved.Id}");
+    }
+}

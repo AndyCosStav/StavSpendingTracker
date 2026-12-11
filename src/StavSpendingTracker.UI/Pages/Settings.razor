@@ -1,0 +1,58 @@
+@page "/settings"
+@inject ApiClient Api
+@inject AppState State
+
+<PageTitle>Settings · Spending Tracker</PageTitle>
+
+<h1 class="h3 mb-3">Settings</h1>
+
+<div class="card" style="max-width: 32rem">
+    <div class="card-body">
+        @if (message is not null)
+        {
+            <div class="alert @(isError ? "alert-danger" : "alert-success") py-2">@message</div>
+        }
+        <form @onsubmit="SaveAsync">
+            <div class="mb-3">
+                <label class="form-label">Usual pay day (day of month)</label>
+                <input type="number" min="1" max="31" class="form-control" @bind="payDay" />
+                <div class="form-text">Used to pre-fill the salary date and work out days left until payday. For short months the last day is used.</div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Currency symbol</label>
+                <input class="form-control" maxlength="5" @bind="currency" style="max-width: 6rem" />
+            </div>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+    </div>
+</div>
+
+@code {
+    private int payDay = 1;
+    private string currency = "£";
+    private string? message;
+    private bool isError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await State.EnsureLoadedAsync();
+        payDay = State.Settings.PayDayOfMonth;
+        currency = State.Settings.CurrencySymbol;
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            await Api.SaveSettingsAsync(new UserSettingsDto(payDay, currency));
+            await State.ReloadAsync();
+            message = "Settings saved.";
+            isError = false;
+        }
+        catch (ApiException ex)
+        {
+            message = ex.Message;
+            isError = true;
+        }
+    }
+}

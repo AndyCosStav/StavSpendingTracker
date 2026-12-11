@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\StavSpendingTracker.Domain\StavSpendingTracker.Domain.csproj" />
+    <ProjectReference Include="..\StavSpendingTracker.DAL\StavSpendingTracker.DAL.csproj" />
+    <ProjectReference Include="..\StavSpendingTracker.UI\StavSpendingTracker.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>ef600e19-90c8-4922-98f6-06ef77be72f1</UserSecretsId>
+  </PropertyGroup>
+
+</Project>

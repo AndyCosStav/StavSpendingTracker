@@ -1,0 +1,138 @@
+@inject ApiClient Api
+@inject AppState State
+@inject IJSRuntime JS
+
+<Modal @bind-Visible="visible" Title="@(editingId is null ? "Log salary" : "Edit salary")">
+    <EditForm Model="form" OnSubmit="SaveAsync" FormName="salary">
+        <div class="modal-body">
+            @if (error is not null)
+            {
+                <div class="alert alert-danger py-2">@error</div>
+            }
+            <p class="text-muted small">
+                A new pay period starts on the date your salary lands and runs until your next logged salary.
+            </p>
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label class="form-label">Amount received</label>
+                    <div class="input-group">
+                        <span class="input-group-text">@State.Settings.CurrencySymbol</span>
+                        <InputNumber class="form-control" @bind-Value="form.Salary" step="0.01" min="0" />
+                    </div>
+                </div>
+                <div class="col-6">
+                    <label class="form-label">Pay date</label>
+                    <InputDate class="form-control" @bind-Value="form.StartDate" />
+                </div>
+            </div>
+            <div>
+                <label class="form-label">Notes <span class="text-muted small">(optional)</span></label>
+                <InputText class="form-control" @bind-Value="form.Notes" placeholder="e.g. includes bonus" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            @if (editingId is not null)
+            {
+                <button type="button" class="btn btn-outline-danger me-auto" @onclick="DeleteAsync" disabled="@saving">Delete period</button>
+            }
+            <button type="button" class="btn btn-outline-secondary" @onclick="() => visible = false">Cancel</button>
+            <button type="submit" class="btn btn-success" disabled="@saving">@(saving ? "Saving…" : "Save")</button>
+        </div>
+    </EditForm>
+</Modal>
+
+@code {
+    /// <summary>Raised with the saved period, or null if it was deleted.</summary>
+    [Parameter] public EventCallback<PayPeriodSummaryDto?> OnSaved { get; set; }
+
+    private bool visible;
+    private bool saving;
+    private string? error;
+    private Guid? editingId;
+    private SalaryForm form = new();
+
+    private class SalaryForm
+    {
+        public decimal? Salary { get; set; }
+        public DateOnly StartDate { get; set; } = AppState.Today;
+        public string? Notes { get; set; }
+    }
+
+    public async Task ShowNewAsync(decimal? suggestedAmount)
+    {
+        await State.EnsureLoadedAsync();
+        // Default to the most recent configured pay day on or before today.
+        var today = AppState.Today;
+        var payDate = State.PayDateIn(today.Year, today.Month);
+        if (payDate > today)
+        {
+            var prev = today.AddMonths(-1);
+            payDate = State.PayDateIn(prev.Year, prev.Month);
+        }
+
+        editingId = null;
+        error = null;
+        form = new SalaryForm { Salary = suggestedAmount, StartDate = payDate };
+        visible = true;
+        StateHasChanged();
+    }
+
+    public async Task ShowEditAsync(PayPeriodSummaryDto period)
+    {
+        await State.EnsureLoadedAsync();
+        editingId = period.Id;
+        error = null;
+        form = new SalaryForm { Salary = period.Salary, StartDate = period.StartDate, Notes = period.Notes };
+        visible = true;
+        StateHasChanged();
+    }
+
+    private async Task SaveAsync()
+    {
+        error = null;
+        if (form.Salary is not > 0) { error = "Enter the amount you were paid."; return; }
+
+        saving = true;
+        try
+        {
+            var request = new SavePayPeriodRequest(form.StartDate, form.Salary.Value, form.Notes);
+            var saved = editingId is { } id
+                ? await Api.UpdatePeriodAsync(id, request)
+                : await Api.CreatePeriodAsync(request);
+            visible = false;
+            await OnSaved.InvokeAsync(saved);
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (editingId is not { } id)
+            return;
+        if (!await JS.InvokeAsync<bool>("confirm", "Delete this salary entry? Its expenses will move into the previous pay period."))
+            return;
+
+        saving = true;
+        try
+        {
+            await Api.DeletePeriodAsync(id);
+            visible = false;
+            await OnSaved.InvokeAsync(null);
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

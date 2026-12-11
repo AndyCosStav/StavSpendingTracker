@@ -1,0 +1,15 @@
+services:
+  spending-tracker:
+    build: .
+    image: stav-spending-tracker:latest
+    container_name: stav-spending-tracker
+    restart: unless-stopped
+    ports:
+      # Host port 5080 (8080 is already used by Adminer on the Pi).
+      - "5080:8080"
+    env_file: .env
+    volumes:
+      - spending-keys:/app/keys
+
+volumes:
+  spending-keys:

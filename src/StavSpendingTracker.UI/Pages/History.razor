@@ -1,0 +1,199 @@
+@page "/history"
+@inject ApiClient Api
+@inject AppState State
+@inject NavigationManager Nav
+
+<PageTitle>History · Spending Tracker</PageTitle>
+
+<div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+    <h1 class="h3 mb-0 me-auto">History</h1>
+    <div>
+        <label class="form-label small mb-0">Sort by</label>
+        <select class="form-select form-select-sm" @bind="sort" @bind:after="LoadAsync">
+            <option value="StartDate-desc">Most recent</option>
+            <option value="StartDate-asc">Oldest</option>
+            <option value="TotalSpent-desc">Highest spending</option>
+            <option value="TotalSpent-asc">Lowest spending</option>
+            <option value="Remaining-desc">Most left over</option>
+            <option value="Remaining-asc">Least left over</option>
+            <option value="Salary-desc">Highest salary</option>
+            @if (categoryId is not null)
+            {
+                <option value="CategorySpent-desc">Highest spend in category</option>
+                <option value="CategorySpent-asc">Lowest spend in category</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="form-label small mb-0">Category</label>
+        <select class="form-select form-select-sm" @bind="categoryId" @bind:after="OnCategoryChanged">
+            <option value="">All categories</option>
+            @foreach (var c in State.Categories)
+            {
+                <option value="@c.Id">@c.Name</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="form-label small mb-0">Year</label>
+        <select class="form-select form-select-sm" @bind="year" @bind:after="LoadAsync">
+            <option value="">All years</option>
+            @foreach (var y in years)
+            {
+                <option value="@y">@y</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (periods is null)
+{
+    <p class="text-muted">Loading…</p>
+}
+else if (periods.Count == 0)
+{
+    <div class="alert alert-secondary">
+        @(categoryId is null && year is null ? "No pay periods yet — log a salary on the dashboard to get started." : "No months match these filters.")
+    </div>
+}
+else
+{
+    var maxValue = periods.Max(BarValue);
+    var highest = periods.MaxBy(p => p.TotalSpent)!;
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Months</div>
+            <div class="fs-4 fw-semibold">@periods.Count</div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">@(SelectedCategory is null ? "Average spent" : $"Average on {SelectedCategory.Name}")</div>
+            <div class="fs-4 fw-semibold">@State.Money(periods.Average(BarValue))</div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Average left over</div>
+            <div class="fs-4 fw-semibold">@State.Money(periods.Average(p => p.Remaining))</div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Biggest month</div>
+            <div class="fs-4 fw-semibold">@State.Money(highest.TotalSpent)</div>
+            <div class="text-muted small">@AppState.PeriodName(highest)</div>
+        </div></div></div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Month</th>
+                        <th class="text-end">Salary</th>
+                        <th class="text-end">Spent</th>
+                        @if (SelectedCategory is not null)
+                        {
+                            <th class="text-end">@SelectedCategory.Name</th>
+                        }
+                        <th class="text-end">Remaining</th>
+                        <th style="min-width: 10rem"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in periods)
+                    {
+                        var value = BarValue(p);
+                        <tr role="button" @onclick='() => Nav.NavigateTo($"periods/{p.Id}")'>
+                            <td>
+                                <div class="fw-semibold">
+                                    @AppState.PeriodName(p)
+                                    @if (p.IsCurrent) { <span class="badge text-bg-success ms-1">Current</span> }
+                                </div>
+                                <div class="small text-muted">@AppState.PeriodLabel(p) · @p.ExpenseCount expenses</div>
+                            </td>
+                            <td class="text-end text-nowrap">@State.Money(p.Salary)</td>
+                            <td class="text-end text-nowrap fw-semibold">@State.Money(p.TotalSpent)</td>
+                            @if (SelectedCategory is not null)
+                            {
+                                <td class="text-end text-nowrap fw-semibold">@State.Money(value)</td>
+                            }
+                            <td class="text-end text-nowrap @(p.Remaining < 0 ? "text-danger" : "text-success")">@State.Money(p.Remaining)</td>
+                            <td>
+                                @if (SelectedCategory is null)
+                                {
+                                    <div class="d-flex rounded overflow-hidden bg-body-secondary" style="height:.6rem; width:@Pct(maxValue == 0 ? 0 : (double)(value / maxValue * 100))">
+                                        @foreach (var c in p.Categories)
+                                        {
+                                            <div title="@c.Name: @State.Money(c.Total)" style="width:@Pct(c.PercentOfSpent);background:@c.Color"></div>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="rounded" style="height:.6rem; background:@SelectedCategory.Color; width:@Pct(maxValue == 0 ? 0 : (double)(value / maxValue * 100))"></div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private List<PayPeriodSummaryDto>? periods;
+    private List<int> years = [];
+    private string sort = "StartDate-desc";
+    private Guid? categoryId;
+    private int? year;
+    private string? error;
+
+    private CategoryDto? SelectedCategory => State.Categories.FirstOrDefault(c => c.Id == categoryId);
+
+    private decimal BarValue(PayPeriodSummaryDto p) =>
+        categoryId is null ? p.TotalSpent : p.Categories.FirstOrDefault(c => c.CategoryId == categoryId)?.Total ?? 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await State.EnsureLoadedAsync();
+            var all = await Api.GetHistoryAsync(new PeriodHistoryQuery());
+            years = all.Select(p => p.StartDate.Year).Distinct().OrderDescending().ToList();
+            periods = all;
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private async Task OnCategoryChanged()
+    {
+        // Picking a category is usually "which months did I spend most on X?"
+        sort = categoryId is null
+            ? (sort.StartsWith("CategorySpent") ? "TotalSpent-desc" : sort)
+            : "CategorySpent-desc";
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var parts = sort.Split('-');
+        try
+        {
+            error = null;
+            periods = await Api.GetHistoryAsync(new PeriodHistoryQuery(
+                Enum.Parse<PeriodSortBy>(parts[0]), parts[1] == "desc", categoryId, year));
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+    }
+
+    private static string Pct(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

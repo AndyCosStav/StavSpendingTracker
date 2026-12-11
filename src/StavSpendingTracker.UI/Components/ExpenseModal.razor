@@ -1,0 +1,116 @@
+@inject ApiClient Api
+@inject AppState State
+
+<Modal @bind-Visible="visible" Title="@(editingId is null ? "Add expense" : "Edit expense")">
+    <EditForm Model="form" OnSubmit="SaveAsync" FormName="expense">
+        <div class="modal-body">
+            @if (error is not null)
+            {
+                <div class="alert alert-danger py-2">@error</div>
+            }
+            <div class="mb-3">
+                <label class="form-label">Title</label>
+                <InputText class="form-control" @bind-Value="form.Title" placeholder="e.g. Tesco weekly shop" autofocus />
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <label class="form-label">Amount</label>
+                    <div class="input-group">
+                        <span class="input-group-text">@State.Settings.CurrencySymbol</span>
+                        <InputNumber class="form-control" @bind-Value="form.Amount" step="0.01" min="0" />
+                    </div>
+                </div>
+                <div class="col-6">
+                    <label class="form-label">Date</label>
+                    <InputDate class="form-control" @bind-Value="form.Date" />
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Category</label>
+                <InputSelect class="form-select" @bind-Value="form.CategoryId">
+                    <option value="@Guid.Empty" disabled>Choose…</option>
+                    @foreach (var c in State.Categories.Where(c => !c.IsArchived || c.Id == form.CategoryId))
+                    {
+                        <option value="@c.Id">@c.Name@(c.IsArchived ? " (archived)" : "")</option>
+                    }
+                </InputSelect>
+            </div>
+            <div>
+                <label class="form-label">Notes <span class="text-muted small">(optional)</span></label>
+                <InputTextArea class="form-control" rows="2" @bind-Value="form.Notes" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" @onclick="() => visible = false">Cancel</button>
+            <button type="submit" class="btn btn-primary" disabled="@saving">
+                @(saving ? "Saving…" : "Save")
+            </button>
+        </div>
+    </EditForm>
+</Modal>
+
+@code {
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private bool visible;
+    private bool saving;
+    private string? error;
+    private Guid? editingId;
+    private ExpenseForm form = new();
+
+    private class ExpenseForm
+    {
+        public string? Title { get; set; }
+        public decimal? Amount { get; set; }
+        public DateOnly Date { get; set; } = AppState.Today;
+        public Guid CategoryId { get; set; }
+        public string? Notes { get; set; }
+    }
+
+    public async Task ShowAsync(ExpenseDto? existing, DateOnly defaultDate)
+    {
+        await State.EnsureLoadedAsync();
+        error = null;
+        editingId = existing?.Id;
+        form = existing is null
+            ? new ExpenseForm { Date = defaultDate }
+            : new ExpenseForm
+            {
+                Title = existing.Title,
+                Amount = existing.Amount,
+                Date = existing.Date,
+                CategoryId = existing.CategoryId,
+                Notes = existing.Notes,
+            };
+        visible = true;
+        StateHasChanged();
+    }
+
+    private async Task SaveAsync()
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(form.Title)) { error = "Give the expense a title."; return; }
+        if (form.Amount is not > 0) { error = "Enter an amount greater than zero."; return; }
+        if (form.CategoryId == Guid.Empty) { error = "Choose a category."; return; }
+
+        saving = true;
+        try
+        {
+            var request = new SaveExpenseRequest(form.Title, form.Amount.Value, form.Date, form.CategoryId, form.Notes);
+            if (editingId is { } id)
+                await Api.UpdateExpenseAsync(id, request);
+            else
+                await Api.AddExpenseAsync(request);
+            visible = false;
+            await OnSaved.InvokeAsync();
+        }
+        catch (ApiException ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

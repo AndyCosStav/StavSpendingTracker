@@ -1,0 +1,44 @@
+@inherits LayoutComponentBase
+@inject CookieAuthStateProvider Auth
+@inject AppState State
+@inject NavigationManager Nav
+
+<nav class="navbar navbar-expand-md border-bottom bg-body-tertiary mb-4">
+    <div class="container">
+        <a class="navbar-brand fw-semibold" href="">
+            <i class="bi bi-wallet2 text-success"></i> Spending Tracker
+        </a>
+        <AuthorizeView>
+            <Authorized>
+                <button class="navbar-toggler" type="button" @onclick="() => menuOpen = !menuOpen" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse @(menuOpen ? "show" : "")" @onclick="() => menuOpen = false">
+                    <ul class="navbar-nav me-auto">
+                        <li class="nav-item"><NavLink class="nav-link" href="" Match="NavLinkMatch.All"><i class="bi bi-speedometer2"></i> Dashboard</NavLink></li>
+                        <li class="nav-item"><NavLink class="nav-link" href="history"><i class="bi bi-calendar3"></i> History</NavLink></li>
+                        <li class="nav-item"><NavLink class="nav-link" href="categories"><i class="bi bi-tags"></i> Categories</NavLink></li>
+                        <li class="nav-item"><NavLink class="nav-link" href="settings"><i class="bi bi-gear"></i> Settings</NavLink></li>
+                    </ul>
+                    <span class="navbar-text small me-3">@context.User.Identity?.Name</span>
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="LogoutAsync">Sign out</button>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+    </div>
+</nav>
+
+<main class="container pb-5">
+    @Body
+</main>
+
+@code {
+    private bool menuOpen;
+
+    private async Task LogoutAsync()
+    {
+        await Auth.LogoutAsync();
+        State.Reset();
+        Nav.NavigateTo("login");
+    }
+}

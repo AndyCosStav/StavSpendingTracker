@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StavSpendingTracker.Api/StavSpendingTracker.Api.csproj" />
+    <Project Path="src/StavSpendingTracker.DAL/StavSpendingTracker.DAL.csproj" />
+    <Project Path="src/StavSpendingTracker.Domain/StavSpendingTracker.Domain.csproj" />
+    <Project Path="src/StavSpendingTracker.UI/StavSpendingTracker.UI.csproj" />
+  </Folder>
+</Solution>

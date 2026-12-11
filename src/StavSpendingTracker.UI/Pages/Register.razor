@@ -1,0 +1,65 @@
+@page "/register"
+@attribute [AllowAnonymous]
+@inject CookieAuthStateProvider Auth
+@inject NavigationManager Nav
+
+<PageTitle>Create account · Spending Tracker</PageTitle>
+
+<div class="card mx-auto mt-5" style="max-width: 24rem">
+    <div class="card-body p-4">
+        <h1 class="h4 mb-3">Create account</h1>
+        @if (!registrationEnabled)
+        {
+            <div class="alert alert-secondary">Registration is turned off on this server.</div>
+        }
+        else
+        {
+            @if (error is not null)
+            {
+                <div class="alert alert-danger py-2">@error</div>
+            }
+            <form @onsubmit="SubmitAsync">
+                <div class="mb-3">
+                    <label class="form-label" for="email">Email</label>
+                    <input id="email" type="email" class="form-control" autocomplete="username" @bind="email" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="password">Password</label>
+                    <input id="password" type="password" class="form-control" autocomplete="new-password" @bind="password" required minlength="8" />
+                    <div class="form-text">At least 8 characters, with upper- and lower-case letters and a number.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="confirm">Confirm password</label>
+                    <input id="confirm" type="password" class="form-control" autocomplete="new-password" @bind="confirm" required />
+                </div>
+                <button type="submit" class="btn btn-primary w-100" disabled="@busy">@(busy ? "Creating…" : "Create account")</button>
+            </form>
+        }
+        <div class="text-center small mt-3"><a href="login">Back to sign in</a></div>
+    </div>
+</div>
+
+@code {
+    private string email = "";
+    private string password = "";
+    private string confirm = "";
+    private string? error;
+    private bool busy;
+    private bool registrationEnabled = true;
+
+    protected override async Task OnInitializedAsync() => registrationEnabled = await Auth.IsRegistrationEnabledAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (password != confirm)
+        {
+            error = "Passwords don't match.";
+            return;
+        }
+        busy = true;
+        error = await Auth.RegisterAsync(email, password);
+        busy = false;
+        if (error is null)
+            Nav.NavigateTo("/");
+    }
+}
