@@ -51,35 +51,6 @@ An expense belongs to whichever period its date falls in. The period containing 
 
 4. Once your account exists, turn off sign-ups with `Auth__AllowRegistration=false`.
 
-## Deploying to the Pi (Docker)
-
-The app ships as one container (API + UI), built on the Pi from source with Docker Compose.
-
-```bash
-cp .env.example .env      # first time only: set Database__Password
-./deploy.sh               # asks for the Pi's SSH password, then builds and starts the container
-```
-
-Open **http://192.168.0.164:5080**.
-
-`deploy.sh` copies the source and `.env` to `~/stav-spending-tracker` on the Pi (SSH host alias `pi`), then runs
-`docker compose up -d --build`. Run it again any time to deploy changes.
-
-- **Config** comes from `.env` on the Pi. `.dockerignore` excludes it, so it is never baked into the image.
-- **Login cookies** survive restarts: the keys that protect them are stored in the `spending-keys` volume.
-- **Port**: the host's 5080 maps to the container's 8080, because Adminer already uses 8080 on the Pi.
-- **Database**: the container reaches Postgres through the Pi's LAN IP. Migrations run on startup.
-
-Useful commands on the Pi (`cd ~/stav-spending-tracker`):
-
-```bash
-docker compose logs -f        # follow logs
-docker compose restart        # restart
-docker compose down           # stop (data stays in Postgres)
-```
-
-Bootstrap and its icons load from the jsDelivr CDN, so the browser needs internet access.
-
 ## API overview
 
 All routes need auth except login and register.
